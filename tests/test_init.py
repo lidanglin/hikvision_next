@@ -7,6 +7,7 @@ from custom_components.hikvision_next.const import DOMAIN
 from custom_components.hikvision_next.hikvision_device import HikvisionDevice
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import device_registry as dr
 
 from tests.conftest import TEST_CONFIG, TEST_CONFIG_WITH_ALARM_SERVER, TEST_CONFIG_OUTSIDE_NETWORK
 
@@ -67,6 +68,19 @@ async def test_async_setup_entry_nvr(hass: HomeAssistant, init_integration: Mock
     assert capabilities.output_ports == 1
     assert device.protocols.rtsp_port == "10554"
     assert device_info.serial_no == "DS-7608NXI-I0/0P/S0000000000CCRRJ00000000WCVU"
+    device_registry = dr.async_get(hass)
+    parent_device = device_registry.async_get_device_by_identifier(
+        (DOMAIN, device_info.serial_no),
+        entry.entry_id,
+    )
+    assert parent_device is not None
+    child_device_info = device.hass_device_info(device.cameras[0].id)
+    child_device = device_registry.async_get_device_by_identifier(
+        next(iter(child_device_info["identifiers"])),
+        entry.entry_id,
+    )
+    assert child_device is not None
+    assert child_device.via_device_id == parent_device.id
     assert len(device.storage) == 1
     assert capabilities.support_alarm_server is True
     assert capabilities.analog_cameras_inputs == 0

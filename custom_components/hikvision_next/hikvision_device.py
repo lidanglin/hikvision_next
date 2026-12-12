@@ -104,6 +104,17 @@ class HikvisionDevice(ISAPIClient):
         else:
             camera_info = self.get_camera_by_id(camera_id)
             is_ip_camera = isinstance(camera_info, IPCamera)
+            via_device_id = None
+            if self.device_info.is_nvr:
+                if self.entry is None:
+                    raise RuntimeError("NVR child cameras require a config entry")
+                parent_device = dr.async_get(self.hass).async_get_device_by_identifier(
+                    (DOMAIN, self.device_info.serial_no),
+                    self.entry.entry_id,
+                )
+                if parent_device is None:
+                    raise RuntimeError("NVR device must be registered before its child cameras")
+                via_device_id = parent_device.id
 
             return DeviceInfo(
                 manufacturer=self.device_info.manufacturer,
@@ -111,7 +122,7 @@ class HikvisionDevice(ISAPIClient):
                 model=camera_info.model,
                 name=camera_info.name,
                 sw_version=camera_info.firmware if is_ip_camera else "Unknown",
-                via_device=(DOMAIN, self.device_info.serial_no) if self.device_info.is_nvr else None,
+                via_device_id=via_device_id,
             )
 
     def get_device_event_capabilities(
